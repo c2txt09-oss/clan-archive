@@ -234,13 +234,15 @@ function buildGrid(tokens,iw){
   const firstLong=cl.findIndex(c=>c.len>=4);
   const short=(firstLong<0?cl:cl.slice(0,firstLong)).filter(c=>c.len<=2.5);
   let cols=short.slice(-3);
-  if(cols.length===2){
+  // ожидаемые У/С/П по положению Казны и Счёта (раскладка таблицы в игре фиксирована)
+  let pred=null,pst=0;
+  if(firstLong>=0&&cl[firstLong+1]){const K=cl[firstLong].cx,d=cl[firstLong+1].cx-K;if(d>iw*0.03&&d<iw*0.2){pst=0.894*d;const p=K-0.943*d;pred=[p-2*pst,p-pst,p]}}
+  const evenSp=c=>c.length===3&&Math.abs((c[1].cx-c[0].cx)-(c[2].cx-c[1].cx))<=0.2*Math.max(c[1].cx-c[0].cx,c[2].cx-c[1].cx);
+  if(pred&&!evenSp(cols)){ // OCR потерял колонку (обычно С: там одни однозначные числа) -> берём ожидаемые позиции, подтягивая к реально найденным колонкам
+    cols=pred.map(x=>{let b=null;for(const c of short)if(Math.abs(c.cx-x)<0.3*pst&&(!b||Math.abs(c.cx-x)<Math.abs(b.cx-x)))b=c;return b||{cx:x,t:[]}});
+  }else if(cols.length===2){
     const s2=cols[1].cx-cols[0].cx,nxt=firstLong>=0?cl[firstLong].cx:Infinity;
     cols=(nxt-cols[1].cx>1.6*s2)?[cols[0],cols[1],{cx:cols[1].cx+s2,t:[]}]:[{cx:cols[0].cx-s2,t:[]},cols[0],cols[1]];
-  }
-  if(cols.length<3&&firstLong>=0&&cl[firstLong+1]){ // однозначные числа OCR часто не видит: строим У/С/П по колонкам Казна и Счет
-    const K=cl[firstLong].cx,d=cl[firstLong+1].cx-K,p=K-0.943*d,st=0.894*d;
-    if(d>iw*0.03&&d<iw*0.2)cols=[{cx:p-2*st,t:[]},{cx:p-st,t:[]},{cx:p,t:[]}];
   }
   if(cols.length<3)throw new Error('не нашёл колонки У / С / П');
   const all=[...(rank?rank.t:[]),...cl.flatMap(c=>c.t)].sort((a,b)=>a.cy-b.cy);
