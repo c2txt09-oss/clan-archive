@@ -182,6 +182,20 @@ html.light body ::-webkit-scrollbar-thumb{background:#d9bfa3}
 .hnav a[aria-current]{background:#ece9e6;color:#000;border-color:#ece9e6}html.light .hnav a[aria-current]{background:#E32636;color:#FAEBD7;border-color:#E32636}.hnav a:not([aria-current]):hover{color:var(--text);border-color:var(--text)}
 .thm{position:fixed;left:16px;top:14px;z-index:20;display:flex;align-items:center;gap:8px;background:none!important;border:0!important;color:var(--muted)!important;font-size:11px!important;cursor:pointer}
 .thm i{width:26px;height:12px;border:1px solid var(--text);position:relative}.thm i::after{content:"";position:absolute;top:1px;left:1px;width:12px;height:8px;background:var(--text);transition:left .25s}html.light .thm i::after{left:11px}
+
+/* оболочка в духе mindcorpus */
+:root body .side{position:fixed;inset:0 auto 0 0;width:196px;box-sizing:border-box;padding:48px 14px 14px;border-right:1px solid var(--line);background:var(--bg);display:flex;flex-direction:column;gap:14px;overflow:auto;z-index:10}
+:root body .wrap{margin-left:196px;transition:opacity .15s}
+.wm{display:flex;align-items:center;gap:6px;font-size:21px;letter-spacing:-.03em}.wm .acet{width:30px;height:30px}
+:root body .side .tabs{display:flex;flex-direction:column;align-items:stretch;margin:0}
+:root body .side .tabs .tab{margin:0;border:0;border-left:2px solid transparent;background:none;color:var(--muted);text-align:left;padding:6px 10px}
+:root body .side .tabs .tab.on{border-left-color:var(--gold);background:none!important;color:var(--text)!important}
+.side a{color:var(--muted);text-decoration:none;font-size:12px;padding:0 12px}
+.top5{margin-top:auto;font-size:11px}.top5 div{display:flex;gap:7px;padding:2px 0}.top5 b{margin-left:auto;font-weight:400}.top5 i{width:6px;height:6px;border-radius:50%;background:var(--gold);align-self:center}
+.top5:empty+.sig{margin-top:auto}.sig{font-size:10px;color:var(--muted)}
+.brand,.c2tag,.hnav{display:none!important}
+@media(max-width:900px){:root body .side{position:relative;width:auto;border:0;background:none;overflow:visible}:root body .wrap{margin-left:0}:root body .side .tabs{flex-direction:row}.top5{display:none}}
+@media(min-width:1200px){body.st .wrap{margin-right:30vw}}
 </style></head><body>
 <canvas id="fx"></canvas>
 <button class="thm" id="thm" aria-label="Сменить тему"><span id="thmL"></span><i></i></button>
@@ -234,15 +248,13 @@ function buildGrid(tokens,iw){
   const firstLong=cl.findIndex(c=>c.len>=4);
   const short=(firstLong<0?cl:cl.slice(0,firstLong)).filter(c=>c.len<=2.5);
   let cols=short.slice(-3);
-  // ожидаемые У/С/П по положению Казны и Счёта (раскладка таблицы в игре фиксирована)
-  let pred=null,pst=0;
-  if(firstLong>=0&&cl[firstLong+1]){const K=cl[firstLong].cx,d=cl[firstLong+1].cx-K;if(d>iw*0.03&&d<iw*0.2){pst=0.894*d;const p=K-0.943*d;pred=[p-2*pst,p-pst,p]}}
-  const evenSp=c=>c.length===3&&Math.abs((c[1].cx-c[0].cx)-(c[2].cx-c[1].cx))<=0.2*Math.max(c[1].cx-c[0].cx,c[2].cx-c[1].cx);
-  if(pred&&!evenSp(cols)){ // OCR потерял колонку (обычно С: там одни однозначные числа) -> берём ожидаемые позиции, подтягивая к реально найденным колонкам
-    cols=pred.map(x=>{let b=null;for(const c of short)if(Math.abs(c.cx-x)<0.3*pst&&(!b||Math.abs(c.cx-x)<Math.abs(b.cx-x)))b=c;return b||{cx:x,t:[]}});
-  }else if(cols.length===2){
+  if(cols.length===2){
     const s2=cols[1].cx-cols[0].cx,nxt=firstLong>=0?cl[firstLong].cx:Infinity;
     cols=(nxt-cols[1].cx>1.6*s2)?[cols[0],cols[1],{cx:cols[1].cx+s2,t:[]}]:[{cx:cols[0].cx-s2,t:[]},cols[0],cols[1]];
+  }
+  if(cols.length<3&&firstLong>=0&&cl[firstLong+1]){ // однозначные числа OCR часто не видит: строим У/С/П по колонкам Казна и Счет
+    const K=cl[firstLong].cx,d=cl[firstLong+1].cx-K,p=K-0.943*d,st=0.894*d;
+    if(d>iw*0.03&&d<iw*0.2)cols=[{cx:p-2*st,t:[]},{cx:p-st,t:[]},{cx:p,t:[]}];
   }
   if(cols.length<3)throw new Error('не нашёл колонки У / С / П');
   const all=[...(rank?rank.t:[]),...cl.flatMap(c=>c.t)].sort((a,b)=>a.cy-b.cy);
@@ -749,7 +761,7 @@ function renderRank(){
   const s=view(),ps=ranked(),sim=similarMap(ps),T=stats(s,true).reduce((x,p)=>(x.k+=p.k,x.d+=p.d,x.a+=p.a,x),{k:0,d:0,a:0});
   $('#seasonName').textContent='· '+s.name;
   $('#banner').innerHTML=s.end?`<div class="banner">Архивный сезон, закрыт ${fmtD(s.end)}. Новые матчи пишутся в «${esc(cur().name)}».</div>`:'';
-  $('#stats').innerHTML=`<div class="stat"><b data-v="${ps.length}">${ps.length}</b><small>игроков</small></div><div class="stat"><b data-v="${s.matches.length}">${s.matches.length}</b><small>матчей</small></div><div class="stat"><b data-v="${T.k}">${T.k}</b><small>убийств</small></div><div class="stat"><b data-v="${(T.k/Math.max(T.d,1)).toFixed(2)}" data-d="2">${(T.k/Math.max(T.d,1)).toFixed(2)}</b><small>общий K/D</small></div>`;
+  $('#stats').innerHTML=`<div class="stat"><b data-v="${ps.length}">${ps.length}</b><small>игроков</small></div><div class="stat"><b data-v="${s.matches.length}">${s.matches.length}</b><small>матчей</small></div><div class="stat"><b data-v="${ps.filter(p=>p.k/Math.max(p.d,1)>=1).length}">${ps.filter(p=>p.k/Math.max(p.d,1)>=1).length}</b><small>с K/D 1 и выше</small></div><div class="stat"><b data-v="${(T.k/Math.max(T.d,1)).toFixed(2)}" data-d="2">${(T.k/Math.max(T.d,1)).toFixed(2)}</b><small>общий K/D</small></div>`;
   $('#rank tbody').innerHTML=ps.map((p,i)=>{
     const near=sim[p.name.toLowerCase()],bad=p.sus||near,tip=near?`Похож на «${near}» — возможно, это один и тот же игрок. ✎ — исправить ник`:'Ник не из ростера — возможно, прочитан криво. ✎ — исправить, ✓ — подтвердить';
     return`<tr data-k="${esc(p.name.toLowerCase())}" data-vals="${[p.m,p.k,p.d,p.a,p.kd.toFixed(2),p.kda.toFixed(2)].join('|')}" class="${p.low?'dim':''}"><td>${i+1}</td><td data-pn="${esc(p.name)}" class="${bad?'susname':''}" ${bad?`title="${esc(tip)}"`:`title="Личная статистика"`}>${esc(p.name)}${bad?' <span class="flag">⚠</span>':''}</td><td class="num" data-i="0">${p.m}</td><td class="num" data-i="1">${p.k}</td><td class="num" data-i="2">${p.d}</td><td class="num" data-i="3">${p.a}</td><td class="num" data-i="4"><b>${p.kd.toFixed(2)}</b></td><td class="num" data-i="5">${p.kda.toFixed(2)}</td><td class="num act"><button class="ghost" data-renp="${esc(p.name)}" title="Изменить ник">✎</button>${p.sus?`<button class="ghost" data-okp="${esc(p.name)}" title="Ник верный — подтвердить">✓</button>`:''}${s.end?'':`<button class="ghost" data-delp="${esc(p.name)}" title="Удалить игрока">✕</button>`}</td></tr>`}).join('')||'<tr class="empty"><td colspan="9" class="muted">Пока пусто — закинь скриншот</td></tr>';
@@ -940,42 +952,21 @@ function renderCmp(){
   for(let i=0;i<NC*.2;i++){let[x,y,z]=dir();const k=.9+.1*R();P.push({x:x*k*.55,y:y*k*.3+.55,z:z*k*.4+.62,t:1,h:18,s:R()})}
   for(let i=0;i<700;i++){const q=R();P.push({x:(R()-.5)*.3*(1-q*.5),y:.5+q*1.5,z:(R()-.5)*.3+.25,t:2,q,s:R()})}
   for(let n=0;L.length<260&&n<20000;n++){const a=P[(R()*NC)|0],b=P[(R()*NC)|0],d=Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z);if(d>.12&&d<.42)L.push([a,b,R()*6,.5+R()])}
-  const BP=[],SP=innerWidth<700?.045:.03;
-  function grow(x,y,z,dx,dy,dz,len,dep,g){const bx=dx,by=dy,bz=dz,n=Math.ceil(len/SP);
-    for(let i=0;i<n;i++){dx=dx*.82+bx*.18+(R()-.5)*.14;dy=dy*.82+by*.18+(R()-.5)*.14;dz=dz*.82+bz*.18+(R()-.5)*.08;const m=Math.hypot(dx,dy,dz);dx/=m;dy/=m;dz/=m;
-      x+=dx*SP;y+=dy*SP;z+=dz*SP;g+=SP;BP.push({x,y,z,t:3,g,s:R(),d:dep});
-      if(dep<3&&R()<.06-dep*.015){const sg=R()<.5?-1:1;grow(x,y,z,dx+sg*(.5+R()*.7),dy+(R()-.2)*.6,dz+(R()-.5)*.5,len*(.25+R()*.25),dep+1,g)}}}
-  /* нерв по опорным точкам (x зеркалится через sg), k — толщина, tp — частота веточек */
-  function path(Q,k,g,tp,sg){const ph=R()*9;for(let s=0;s<Q.length-1;s++){const a=Q[s],b=Q[s+1],L=Math.hypot(b[0]-a[0],b[1]-a[1],b[2]-a[2]),n=Math.max(1,Math.ceil(L/SP));
-    for(let i=0;i<n;i++){const u=i/n,x=(a[0]+(b[0]-a[0])*u)*sg+.03*Math.sin(g*6+ph),y=a[1]+(b[1]-a[1])*u,z=a[2]+(b[2]-a[2])*u;g+=L/n;
-      for(let j=0;j<k;j++)BP.push({x:x+(R()-.5)*.03*k,y:y+(R()-.5)*.03,z:z+(R()-.5)*.03,t:3,g,s:R(),d:k>1?0:1});
-      if(R()<tp){const o=R()<.7?sg:-sg;grow(x,y,z,o*(.2+R()*.9),.3+R()*.8,(R()-.5)*.6,.25+R()*.6,2,g)}}}return g}
-  const S2=[-1,1];
-  path([[0,.5,.25],[0,2.4,.3],[0,5,.36],[0,8.2,.3]],3,0,0,1);
-  for(let i=0;i<12;i++)path([[0,8.2,.3],[(R()-.5)*.5,9.7,.3+(R()-.5)*.3]],1,7.7,0,1);
-  for(const sg of S2){
-    for(let y=2.4;y<8.3;y+=.26){const ic=y>3.3&&y<7.1;
-      path(ic?[[0,y,.3],[.5,y+.04,.36],[1.1,y+.12,.5],[1.6,y+.3,.62]]:[[0,y,.3],[.45,y+.08,.32]],1,y-.5,ic?.025:0,sg)}
-    for(const y of[2.5,2.75,3,3.25])path([[.45,y+.08,.32],[1.2,3.1,.35],[2.2,3.5,.3]],1,y,.01,sg);
-    let gh=0;for(const o of[-.13,0,.13]){const g=path([[2.2,3.5,.3],[2.5+o,4.6,.3+o],[2.75+o,6.1,.35],[2.95+o,7.4,.4+o*.5],[3.1+o*.6,8.6,.4]],o?1:2,4.4,.05,sg);if(!o)gh=g}
-    for(let f=0;f<5;f++){const fx=2.82+f*.14;path([[3.1,8.6,.4],[fx,9.2,.42+(f-2)*.04],[fx+(f-2)*.07,9.95,.45]],1,gh,.02,sg)}
-    for(let y=7.2;y<8.5;y+=.3)path([[.45,y+.08,.32],[.75,8.9,.35],[.85,9.4,.3]],1,y,.01,sg);
-    path([[.85,9.2,.45],[1,10.3,.6],[1.1,12,.55],[1.05,14,.5]],1,9.2,.06,sg);
-    const gk=path([[.85,9.4,.25],[1,10.5,.1],[1.1,12.2,.1]],2,9.3,.05,sg);
-    const ga=path([[1.1,12.2,.1],[1.2,13.6,.15],[1.25,15,.2]],2,gk,.05,sg);
-    path([[1.1,12.2,.1],[1.4,13.5,.3],[1.35,15,.42]],1,gk,.05,sg);
-    for(let f=0;f<5;f++)path([[1.25,15,.2],[1.05+f*.15,15.35,.55],[1+f*.18,15.6,.95]],1,ga,0,sg)}
-  {let G=0;for(const p of BP)G=Math.max(G,p.g);for(const p of BP)p.g/=G}
+  /* две ленты вокруг невидимой оси, перемычки, пыль и орбиты; всё слетается из мозга */
+  const BP=[],DN=innerWidth<700?.5:1,AX=[[0,.5],[.12,1.7],[.36,3.4],[.55,1.6],[.73,2.4],[.9,2.6],[1,1.6]],RING=[.1,.36,.55,.73,.92];
+  const rad=u=>{let i=1;while(i<AX.length-1&&u>AX[i][0])i++;const a=AX[i-1],b=AX[i],q=(u-a[0])/(b[0]-a[0]);return a[1]+(b[1]-a[1])*q*q*(3-2*q)};
+  const strand=(k,u)=>{const th=u*17.28+(k?0:Math.PI),r=rad(u)*(k?.9+.12*Math.sin(u*13):1);return[Math.cos(th)*r+(k&&u>.86?((u-.86)/.14)**2*2.4:0),1.1+u*14.4,Math.sin(th)*r*.6]};
+  [7000,7000,2600,2200].forEach((n,k)=>{for(let i=0;i<n*DN;i++){const s=R();BP.push({k,s,u:R(),v:s<.18?(s<.09?-1:1):R()+R()-1,w:R()-.5,q:R(),b:P[(R()*NC)|0]})}});
   let bv=0,gr=0,mc=0,CX=0,CY=0,RC=1,rt=0,LBL=[],TS=-1e9;const CPAL=["#ff8a3d","#ffc35a","#ff5f7a","#7dff8a","#b58cff"];
   let W,H,mx=0,my=0;function size(){const d=Math.min(Math.max(devicePixelRatio||1,1),1.5);W=innerWidth;H=innerHeight;cv.style.width=W+'px';cv.style.height=H+'px';cv.width=W*d;cv.height=H*d;cx.setTransform(d,0,0,d,0,0)}
   size();addEventListener('resize',size);addEventListener('pointermove',e=>{mx=e.clientX/W-.5;my=e.clientY/H-.5});
-  let last=0,bp=0,ang=0,ADR=0;window.adrenaline=()=>{}; // всплеск пульсации после закидывания скрина отключён
+  let last=0,bp=0,ang=0,ADR=0;window.adrenaline=()=>{ADR=1;if(RMo)requestAnimationFrame(frame)};
   function frame(t){
     cx.clearRect(0,0,W,H);const LT=document.documentElement.classList.contains('light'),KL=LT?2.1:1,KS=LT?1.3:1;
     const dt=Math.min(50,t-(last||t));last=t;ADR=Math.max(0,ADR-dt/9000);const A=ADR*ADR*(3-2*ADR);
     bp=(bp+dt/(1400-850*A))%1;ang+=dt*(.00016+.0011*A);const ms=bp*1400;
     const tg=document.body.classList.contains('st')?1:0,tc=document.body.classList.contains('cl')?1:0;mc+=(tc-mc)*Math.min(1,dt/900);bv+=(tg-bv)*Math.min(1,dt/650);gr=tg?Math.min(1.05,gr+dt/3600):Math.max(0,gr-dt/900);const E=bv*bv*(3-2*bv);
-    const beat=Math.exp(-ms/110)+.6*Math.exp(-(((ms+1180)%1400)/110)),S0=Math.min(W,H)*.3,Sb=S0+(Math.min(S0*.2,H*.9/16.6)-S0)*E,S=Sb*(1+(.008+.05*A)*beat),ox=W*(.73-(W<H?.23:.1)*E),oy=H*.38*(1-E)+(H*.05+.95*Sb)*E;
+    const beat=Math.exp(-ms/110)+.6*Math.exp(-(((ms+1180)%1400)/110)),S0=Math.min(W,H)*.3,Sb=S0+(Math.min(S0*.2,H*.9/16.6)-S0)*E,S=Sb*(1+(.008+.05*A)*beat),ox=W*(.73-(W<H?.23:W<1200?.1:-.12)*E),oy=H*.38*(1-E)+(H*.05+.95*Sb)*E;
     const a=Math.sin(ang)*.9*(1-.8*E)+mx*.5*(1-.6*E),ca=Math.cos(a),sa=Math.sin(a),tl=(.22+my*.3)*(1-E),ct=Math.cos(tl),st=Math.sin(tl);
     for(const p of P){const x=p.x*ca-p.z*sa,z0=p.x*sa+p.z*ca,y=p.y*ct-z0*st,z=p.y*st+z0*ct,f=2.6/(2.6+z);p.X=ox+x*S*f;p.Y=oy+y*S*f;p.Z=z;p.F=f}
     if(mc>.002){CX=W<760?W*.5:W*.75;CY=W<760?H*.27:H*.52;RC=Math.min(W,H)*(W<760?.24:.33);rt=0;
@@ -989,11 +980,21 @@ function renderCmp(){
       if(p.t===2){al=(1-p.q)*.45*(.5+.5*tw);c=`hsla(14,55%,62%,${al})`}
       else{al=(.2+.5*dz)*(.45+.55*tw)*(1+(.12+.9*A)*beat);c=`hsla(${10+(p.s*16)-10*A},${72+20*A}%,${58+tw*18+beat*(3+14*A)}%,${Math.min(1,al*KL)})`}
       if(mc>.002&&p.e>.5)c=p.dk==1?`hsla(${42+tw*10},100%,${58+tw*18}%,.92)`:p.dk==2?`hsla(${10+tw*8},92%,${42+tw*12}%,.8)`:p.dk==3?`hsla(40,100%,${82+tw*12}%,.95)`:p.dk==4?`hsla(20,35%,${68+tw*12}%,.55)`:p.dk==5?`hsla(${6+tw*10},90%,48%,${.12+.22*tw})`:`hsla(350,80%,${22+tw*14}%,${.25+.3*tw})`;cx.fillStyle=c;const sz=KS*(p.t===2?.9:1.15)*p.F*(1-.25*E)*(mc>.002?1-.45*p.e:1);cx.fillRect(p.X,p.Y,sz,sz)}
-    if(gr>.002){cx.fillStyle='rgb(255,188,165)';
-      for(const p of BP){if(p.g>gr)continue;const x=p.x*ca-p.z*sa,z0=p.x*sa+p.z*ca,y=p.y*ct-z0*st,z=p.y*st+z0*ct,f=2.6/(2.6+z),X=ox+x*S*f,Y=oy+y*S*f;
-        if(p.t===4){cx.globalAlpha=.09*(.5+.5*Math.sin(t*.002+p.s*20))*Math.min(1,gr*1.5);cx.fillRect(X,Y,.9,.9);continue}
-        const fr=gr-p.g,tip=fr<.04?1-fr/.04:0,sig=Math.max(0,Math.sin(p.g*38-t*.0032))**14,tw=.5+.5*Math.sin(t*.003+p.s*25);
-        cx.globalAlpha=Math.min(1,KL*((p.d?.28:.5)*(.55+.45*tw)+.7*tip+.45*sig));const z2=(p.d?.75:1.05)*f;cx.fillRect(X,Y,z2,z2)}
+    if(gr>.002){const C=LT?['#E32636','#b86b0f','#8a2a30','#b3202e']:['#ff5a4d','#ffb454','#ffc7b0','#ff8a6a'],HI=LT?C:['#ffd0c8','#ffe9c2','#fff','#fff0dc'],T=t*.000022;
+      const pr=a=>{const X=a[0]*ca-a[2]*sa,f=2.6/(2.6+(a[0]*sa+a[2]*ca)*.35);return[ox+X*S*f,oy+a[1]*S*f,f]};
+      cx.lineWidth=1;cx.strokeStyle=C[3];cx.fillStyle=HI[1];
+      for(let j=0;j<46;j++){const u=(j/46+T)%1,fd=Math.min(1,Math.min(u,1-u)*12,(gr-.4-u*.35)*3);if(fd<=0)continue;
+        const a=pr(strand(0,u)),b=pr(strand(1,u)),q=(t*.0004+j*.37)%1;
+        cx.globalAlpha=Math.min(1,.22*KL*fd);cx.beginPath();cx.moveTo(a[0],a[1]);cx.lineTo(b[0],b[1]);cx.stroke();
+        cx.globalAlpha=.85*fd;cx.fillRect(a[0]+(b[0]-a[0])*q-1,a[1]+(b[1]-a[1])*q-1,2.4,2.4)}
+      for(const p of BP){const m=Math.min(1,Math.max(0,(gr*1.7-p.u*.7-p.s*.3)/.45));if(!m)continue;
+        const k=p.k,tw=.5+.5*Math.sin(t*.003+p.s*25);let u=p.u,c=k,g,al,sz;
+        if(k<2){u=(u+T)%1;const a=strand(k,u),wd=.14+.8*Math.abs(Math.sin(u*14+k*2))**3;g=[a[0]+p.w*.14,a[1]+p.v*wd*.5,a[2]+p.w*.14];al=(.6+.3*tw)*Math.min(1,Math.min(u,1-u)*30);sz=1.6}
+        else if(k===2){u=(u+T*(.3+p.q))%1;const th=p.w*6.283+t*.00008*(1+p.s),r=rad(u)-.3+p.q*p.q*2.4;g=[Math.cos(th)*r,.9+u*15,Math.sin(th)*r*.6];c=p.s<.5?0:1;al=(.18+.7*tw**4)*Math.min(1,Math.min(u,1-u)*10);sz=p.s>.97?2.8:1.2}
+        else{const i=(p.q*5)|0,h=RING[i],r=rad(h)+.85,d=i%2?-1:1,bead=p.s<.04,th=bead?t*.0007*d+i*2+p.s*6:p.u*6.283+t*.00012*d;
+          if(!bead&&(th*9/6.283%1+1)%1>.72)continue;g=[Math.cos(th)*r,1.1+h*14.4+Math.sin(th)*r*.16,Math.sin(th)*r*.6];c=bead?1:2;al=bead?.95:.4;sz=bead?2.4:1.1}
+        const e=m*m*(3-2*m),b=p.b,o=pr([b.x+(g[0]-b.x)*e+Math.sin(e*Math.PI)*(p.s-.5)*2.5,b.y+(g[1]-b.y)*e,b.z+(g[2]-b.z)*e]);
+        cx.globalAlpha=Math.max(0,Math.min(1,KL*al));cx.fillStyle=(p.s>.95?HI:C)[c];cx.fillRect(o[0],o[1],sz*o[2],sz*o[2])}
       cx.globalAlpha=1}
     cx.globalAlpha=1-mc;const gl=cx.createRadialGradient(ox,oy,0,ox,oy,S*1.6);gl.addColorStop(0,`rgba(255,60,50,${.05+(.025+.2*A)*beat})`);gl.addColorStop(1,'rgba(255,0,30,0)');cx.fillStyle=gl;cx.fillRect(ox-S*1.6,oy-S*1.6,S*3.2,S*3.2);
     cx.globalAlpha=1;cx.globalCompositeOperation='source-over';
@@ -1124,4 +1125,13 @@ function renderSqCmp(){const st=$('#statsTab');if(!st)return;let box=$('#sqCmpCa
 {const _st2=setTab;setTab=function(t){_st2(t);if(t==='stats')renderSqCmp()}}
 {const _ra2=renderAll;renderAll=function(){_ra2();if(document.body.classList.contains('st'))renderSqCmp()}}
 </script><script>(function(){const H=document.documentElement,b=document.getElementById('thm'),l=document.getElementById('thmL'),u=()=>l.textContent=H.classList.contains('light')?'светлая':'тёмная';u();
-b.onclick=()=>{H.classList.toggle('light');try{localStorage.setItem('ca-theme',H.classList.contains('light')?'light':'dark')}catch(e){}u()}})();</script></body></html>
+b.onclick=()=>{H.classList.toggle('light');try{localStorage.setItem('ca-theme',H.classList.contains('light')?'light':'dark')}catch(e){}u()}})();</script><script>(()=>{
+const q=x=>document.querySelector(x),el=(t,c,h)=>{const e=document.createElement(t);e.className=c||'';e.innerHTML=h||'';return e};
+const side=el('aside','side'),wm=el('div','wm'),home=el('a','','Главная'),add=el('button','','+ Добавить скриншот'),top5=el('div','top5'),ac=q('.acet');
+if(ac)wm.append(ac);wm.append(el('span','','clan<b>archive</b>'));home.href='index.html';
+side.append(wm,q('.tabs'),home,add,top5,el('div','sig','SDC, проект C2'));document.body.append(side);
+add.onclick=()=>q('#file').click();
+function read(){const D=[...document.querySelectorAll('#rank tbody tr')].filter(r=>r.cells.length>6).map(r=>[r.cells[1].textContent.trim(),parseFloat(r.cells[6].textContent.replace(',','.'))||0]);
+top5.textContent='';D.sort((a,b)=>b[1]-a[1]).slice(0,5).forEach(p=>{const d=el('div','','<i></i><span></span><b></b>');d.children[1].textContent=p[0];d.children[2].textContent=p[1].toFixed(2);top5.append(d)})}
+new MutationObserver(read).observe(q('#rank tbody'),{childList:true});read();
+})();</script></body></html>
